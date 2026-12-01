@@ -31,11 +31,40 @@ jobs:
           python n8n/build_workflow.py
           git diff --exit-code n8n/seed/onboarding.workflow.json
       - name: Mutation check (each safeguard broken on purpose must turn the tests red)
-        run: python scripts/mutation_check.py
+        run: python scripts/mutation_check.py --group=core
       - name: The custom GPT package is inside the builder limits
         run: python scripts/run_gpt_eval.py --validate-only
       - name: Stand-in router evaluation runs end to end (no model, no key)
         run: python scripts/run_router_eval.py --set test --llm standin --out "$RUNNER_TEMP/proof"
+
+  cursor-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Review gate tests against the stand-in agent
+        run: python -m pytest tests/test_cursor_review_gate.py -q
+      - name: Mutation check (each guard of the review gate broken on purpose must turn the tests red)
+        run: python scripts/mutation_check.py --group=cursor
+      - name: The gate runs end to end from the command line (stand-in agent, no model, no key)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/agent" <<EOF
+          #!/bin/sh
+          exec python3 "$GITHUB_WORKSPACE/tests/fixtures/standin_agent.py" "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/bin/agent"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          python cursor/review_gate.py --diff-file tests/fixtures/sample.diff --ledger "$RUNNER_TEMP/ledger.jsonl"
+          STANDIN_MODE=fail python cursor/review_gate.py --diff-file tests/fixtures/sample.diff --ledger "$RUNNER_TEMP/ledger.jsonl" && exit 1 || test $? -eq 1
+          STANDIN_MODE=refusal python cursor/review_gate.py --diff-file tests/fixtures/sample.diff --ledger "$RUNNER_TEMP/ledger.jsonl" && exit 1 || test $? -eq 2
+          wc -l < "$RUNNER_TEMP/ledger.jsonl"
 
   stack:
     runs-on: ubuntu-latest

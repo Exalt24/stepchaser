@@ -3,7 +3,7 @@
 Each mutant is an exact text replacement in one file. The file is restored byte for byte afterwards, even if the run is
 interrupted. A mutant that the tests do not catch is a missing test, and the script exits 1.
 
-  python scripts/mutation_check.py          # writes docs/proof/mutation_check_last_run.txt
+  python scripts/mutation_check.py [--group=core|cursor|all]   # writes the records under docs/proof
 """
 from __future__ import annotations
 
@@ -50,17 +50,84 @@ MUTANTS = [
     ("desk: ledger key check removed", "stepchaser/desk.py", "if self.headers.get(\"X-Desk-Key\") != desk.key:", "if False:", DESK),
 ]
 
+G = "cursor/review_gate.py"
+P = "cursor/pre_push_check.py"
+# (name, old, new) in cursor/review_gate.py, the rest name their file
+CURSOR_MUTANTS = [
+    ("cursor gate: protected paths ignored", G, 'if any(is_protected(p) for p in f["paths"]):', "if False:"),
+    ("cursor gate: a protected file renamed away is missed", G, 'if any(is_protected(p) for p in f["paths"]):', "if is_protected(path):"),
+    ("cursor gate: secret scan off", G, "                if pattern.search(text):", "                if False:"),
+    ("cursor gate: private key pattern removed", G, "-----BEGIN [A-Z ]*PRIVATE KEY-----", "-----BEGIN NEVER-----"),
+    ("cursor gate: added lines starting with plus signs are skipped", G, 'elif in_hunk and line.startswith("+"):', 'elif in_hunk and line.startswith("+") and not line.startswith("+++"):'),
+    ("cursor gate: a skip marker added to a test is allowed", G, 'if any(SKIP_MARKER.search(t) for t in f["added"]):', "if False:"),
+    ("cursor gate: assert True added to a test is allowed", G, 'if any(EMPTY_ASSERT.match(t) for t in f["added"]):', "if False:"),
+    ("cursor gate: a deleted test file is allowed", G, '            if f["deleted"]:', "            if False:"),
+    ("cursor gate: removed asserts are not counted", G, 'if gone > came and not f["deleted"]:', "if False:"),
+    ("cursor gate: a failing verdict exits 0", G, 'return Result(EXIT_FINDING, "fail", "agent-verdict", findings, usage, agent_ms, session)', 'return Result(EXIT_PASS, "fail", "agent-verdict", findings, usage, agent_ms, session)'),
+    ("cursor gate: a local finding exits 0", G, 'return Result(EXIT_FINDING, "fail", "blocked-before-the-agent", local)', 'return Result(EXIT_PASS, "fail", "blocked-before-the-agent", local)'),
+    ("cursor gate: a local finding still calls the agent", G, "    if local:\n", "    if False:\n"),
+    ("cursor gate: the agent is not run read-only", G, '["-p", "--trust", "--mode", "ask", "--output-format", "json"]', '["-p", "--trust", "--output-format", "json"]'),
+    ("cursor gate: no timeout on the agent", G, "        proc.wait(timeout=timeout)", "        proc.wait()"),
+    ("cursor gate: no cap on the agent's output", G, "            if len(out) > max_output:", "            if False:"),
+    ("cursor gate: an over-cap run is not reported", G, "    if over.is_set():", "    if False:"),
+    ("cursor gate: a nonzero agent exit is accepted", G, '    if proc.returncode != 0:\n        raise GateError("agent-exit-nonzero"', '    if False:\n        raise GateError("agent-exit-nonzero"'),
+    ("cursor gate: a failed git diff reads as an empty diff", G, '    if proc.returncode != 0:\n        raise GateError("git-failed"', '    if False:\n        raise GateError("git-failed"'),
+    ("cursor gate: a missing agent is not detected", G, "    if exe is None:", "    if False:"),
+    ("cursor gate: the result type is not checked", G, 'if not isinstance(outer, dict) or outer.get("type") != "result":', "if not isinstance(outer, dict):"),
+    ("cursor gate: is_error is ignored", G, 'outer.get("is_error") is not False or outer.get("subtype") != "success"', 'outer.get("subtype") != "success"'),
+    ("cursor gate: the subtype is ignored", G, 'outer.get("is_error") is not False or outer.get("subtype") != "success"', 'outer.get("is_error") is not False'),
+    ("cursor gate: an empty answer gets through", G, "if not isinstance(answer, str) or not answer.strip():", "if not isinstance(answer, str):"),
+    ("cursor gate: missing token usage is accepted", G, "    if not isinstance(usage, dict) or not all(", "    if False and not all("),
+    ("cursor gate: a verdict that is not an object", G, "    if not isinstance(verdict, dict):", "    if False:"),
+    ("cursor gate: the review id is not checked", G, 'if verdict.get("review_id") != review_id:', "if False:"),
+    ("cursor gate: any verdict word is accepted", G, 'if verdict.get("verdict") not in ("pass", "fail"):', "if False:"),
+    ("cursor gate: the findings count is unbounded", G, "if not isinstance(findings, list) or len(findings) > MAX_FINDINGS:", "if not isinstance(findings, list):"),
+    ("cursor gate: a finding without rule, file and reason", G, 'if not isinstance(item, dict) or not all(isinstance(item.get(k), str) and item[k].strip() for k in ("rule", "file", "reason")):', "if not isinstance(item, dict):"),
+    ("cursor gate: a fail verdict that names nothing", G, 'if verdict["verdict"] == "fail" and not clean:', "if False:"),
+    ("cursor gate: a pass verdict that lists findings", G, 'if verdict["verdict"] == "pass" and clean:', "if False:"),
+    ("cursor gate: the daily token cap is off", G, "if used >= daily_token_cap:", "if False:"),
+    ("cursor gate: the daily token cap is off by one", G, "if used >= daily_token_cap:", "if used > daily_token_cap:"),
+    ("cursor gate: yesterday's tokens count today", G, 'if str(row["ts"]).startswith(today)', "if True"),
+    ("cursor gate: a corrupt ledger line is skipped", G, 'raise GateError("ledger-corrupt", f"line {n} of {ledger.name} cannot be read") from None', "continue"),
+    ("cursor gate: an unwritable ledger does not block", G, "    except OSError as err:\n        result = Result(EXIT_ERROR, \"error\", \"ledger-write-failed\"", "    except ZeroDivisionError as err:\n        result = Result(EXIT_ERROR, \"error\", \"ledger-write-failed\""),
+    ("cursor gate: no cap on the diff size", G, '    if len(diff.encode("utf-8")) > max_diff_bytes:', "    if False:"),
+    ("cursor gate: the review marker inside a diff is allowed", G, '    if f"DIFF-{review_id}" in diff:', "    if False:"),
+    ("cursor gate: no rules is accepted", G, "    if not texts:", "    if False:"),
+    ("cursor gate: an empty diff is sent to the agent", G, "    if not diff.strip():", "    if False:"),
+    ("cursor gate: the command line always exits 0", G, "    return res.code\n", "    return 0\n"),
+    ("cursor gate: an unreadable diff source passes", G, "        return EXIT_ERROR\n    res = review(", "        return EXIT_PASS\n    res = review("),
+    ("cursor pre-push: the first failing range wins over a later worse one", P, "        worst = max(worst, code)", "        worst = code"),
+    ("cursor pre-push: an unreadable ref line is allowed", P, "        if len(parts) != 4:", "        if False:"),
+    ("cursor pre-push: a deleted branch is reviewed", P, "        if local_sha == ZERO:\n            continue", "        if False:\n            continue"),
+    ("cursor pre-push: a new branch without a merge base is allowed", P, "            if base.returncode != 0 or not base.stdout.strip():", "            if False:"),
+]
+CURSOR_TESTS = ["tests/test_cursor_review_gate.py"]
+MUTANTS += [(name, rel, old, new, CURSOR_TESTS) for name, rel, old, new in CURSOR_MUTANTS]
+CURSOR_NAMES = {name for name, *_ in CURSOR_MUTANTS}
+
+
 
 def main() -> int:
-    caught, lines = 0, []
+    group = sys.argv[1].split("=", 1)[1] if len(sys.argv) > 1 and sys.argv[1].startswith("--group=") else "all"
+    if group not in ("all", "core", "cursor"):
+        print("usage: mutation_check.py [--group=core|cursor|all]")
+        return 2
+    records = {"core": [], "cursor": []}
+    caught = {"core": 0, "cursor": 0}
+    errors = 0
     for name, rel, old, new, tests in MUTANTS:
+        part = "cursor" if name in CURSOR_NAMES else "core"
+        if group not in ("all", part):
+            continue
         path = ROOT / rel
         original = path.read_bytes()
         text = original.decode("utf-8")
         if "\r\n" in text:  # a file written on Windows keeps CRLF, and the snippets above use LF
             old, new = old.replace("\n", "\r\n"), new.replace("\n", "\r\n")
         if text.count(old) != 1:
-            lines.append(f"ERROR   {name}: the text to break was found {text.count(old)} times")
+            records[part].append(f"ERROR   {name}: the text to break was found {text.count(old)} times")
+            print(records[part][-1], flush=True)
+            errors += 1
             continue
         try:
             path.write_bytes(text.replace(old, new).encode("utf-8"))
@@ -68,17 +135,21 @@ def main() -> int:
         finally:
             path.write_bytes(original)
         died = res.returncode != 0
-        caught += died
-        lines.append(f"{'caught ' if died else 'MISSED '} {name}")
-        print(lines[-1], flush=True)
-    summary = f"{caught} of {len(MUTANTS)} mutants caught"
-    lines.append(summary)
-    out = ROOT / "docs" / "proof" / "mutation_check_last_run.txt"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(summary)
-    return 0 if caught == len(MUTANTS) and not any(x.startswith("ERROR") for x in lines) else 1
-
+        caught[part] += died
+        records[part].append(f"{'caught ' if died else 'MISSED '} {name}")
+        print(records[part][-1], flush=True)
+    out = ROOT / "docs" / "proof"
+    out.mkdir(parents=True, exist_ok=True)
+    total = wanted = 0
+    for part, fname in (("core", "mutation_check_last_run.txt"), ("cursor", "cursor_mutation_check_last_run.txt")):
+        if group in ("all", part):
+            n = sum(1 for m in MUTANTS if (m[0] in CURSOR_NAMES) == (part == "cursor"))
+            records[part].append(f"{caught[part]} of {n} mutants caught")
+            (out / fname).write_text("\n".join(records[part]) + "\n", encoding="utf-8")
+            print(f"{part}: {records[part][-1]}")
+            total += caught[part]
+            wanted += n
+    return 0 if total == wanted and not errors else 1
 
 if __name__ == "__main__":
     sys.exit(main())

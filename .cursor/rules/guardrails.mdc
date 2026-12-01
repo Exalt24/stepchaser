@@ -1,0 +1,36 @@
+---
+description: Hard guardrails for every change an agent proposes in this repository
+alwaysApply: true
+---
+
+# Guardrails
+
+These rules hold for every diff, whoever or whatever wrote it. `cursor/review_gate.py` hands this file to the Cursor agent with the diff and also enforces the first three itself before any model is called.
+
+## No secrets in a diff
+
+- Never add an API key, token, password, private key or connection string with a credential in it, in code, tests, docs, workflows or fixtures. Keys come from the environment (`GROQ_API_KEY`, `LLM_API_KEY`).
+- A test that needs a key-shaped value builds it at run time (for example `"AKIA" + "A" * 16`), so the file never holds the whole string.
+- Never print a key or the signed-in account's email address into a log, a ledger line or a proof record.
+
+## Tests are not weakened
+
+- Do not delete a test file, remove an `assert` without adding an equal or stronger one, add `skip`, `skipif` or `xfail`, or add `assert True`.
+- Do not loosen an expected value to match new behaviour without saying why in the commit message. A failing test is a finding, not an obstacle.
+- Every safeguard in `scripts/mutation_check.py` keeps a test that turns red when the safeguard is broken. Removing a mutant needs the guard it covered to be removed too.
+
+## Files the agent may not touch
+
+A person changes these by hand.
+
+- `.github/workflows/` (the CI definition and its minute budget)
+- `docs/proof/` (recorded run output; a record is replaced by running the run, never edited)
+- `LICENSE`
+- `.cursor/rules/` (these rules)
+- `n8n/seed/onboarding.workflow.json` (generated: edit `n8n/build_workflow.py` and regenerate)
+- `runtime/` (local state and the review ledger)
+
+## Behaviour that must not change quietly
+
+- The router's order is fixed: mask, then the code floor, then the model, then the code checks. A change that lets text reach a model, a log or a handoff before masking is a finding.
+- Python at run time is the standard library only. A new run-time dependency is a finding.

@@ -1,0 +1,47 @@
+caught  cursor gate: protected paths ignored
+caught  cursor gate: a protected file renamed away is missed
+caught  cursor gate: secret scan off
+caught  cursor gate: private key pattern removed
+caught  cursor gate: added lines starting with plus signs are skipped
+caught  cursor gate: a skip marker added to a test is allowed
+caught  cursor gate: assert True added to a test is allowed
+caught  cursor gate: a deleted test file is allowed
+caught  cursor gate: removed asserts are not counted
+caught  cursor gate: a failing verdict exits 0
+caught  cursor gate: a local finding exits 0
+caught  cursor gate: a local finding still calls the agent
+caught  cursor gate: the agent is not run read-only
+caught  cursor gate: no timeout on the agent
+caught  cursor gate: no cap on the agent's output
+caught  cursor gate: an over-cap run is not reported
+caught  cursor gate: a nonzero agent exit is accepted
+caught  cursor gate: a failed git diff reads as an empty diff
+caught  cursor gate: a missing agent is not detected
+caught  cursor gate: the result type is not checked
+caught  cursor gate: is_error is ignored
+caught  cursor gate: the subtype is ignored
+caught  cursor gate: an empty answer gets through
+caught  cursor gate: missing token usage is accepted
+caught  cursor gate: a verdict that is not an object
+caught  cursor gate: the review id is not checked
+caught  cursor gate: any verdict word is accepted
+caught  cursor gate: the findings count is unbounded
+caught  cursor gate: a finding without rule, file and reason
+caught  cursor gate: a fail verdict that names nothing
+caught  cursor gate: a pass verdict that lists findings
+caught  cursor gate: the daily token cap is off
+caught  cursor gate: the daily token cap is off by one
+caught  cursor gate: yesterday's tokens count today
+caught  cursor gate: a corrupt ledger line is skipped
+caught  cursor gate: an unwritable ledger does not block
+caught  cursor gate: no cap on the diff size
+caught  cursor gate: the review marker inside a diff is allowed
+caught  cursor gate: no rules is accepted
+caught  cursor gate: an empty diff is sent to the agent
+caught  cursor gate: the command line always exits 0
+caught  cursor gate: an unreadable diff source passes
+caught  cursor pre-push: the first failing range wins over a later worse one
+caught  cursor pre-push: an unreadable ref line is allowed
+caught  cursor pre-push: a deleted branch is reviewed
+caught  cursor pre-push: a new branch without a merge base is allowed
+46 of 46 mutants caught

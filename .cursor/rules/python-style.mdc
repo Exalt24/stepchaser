@@ -1,0 +1,12 @@
+---
+description: Python conventions used across stepchaser
+globs: "**/*.py"
+alwaysApply: false
+---
+
+# Python
+
+- Python 3.13, standard library only at run time. `pytest` and `tzdata` are the only requirements.
+- Time and mail are arguments, so a test can move the clock and read the outbox. Do not call `time.time()` or open a socket inside the logic being tested without taking it as a parameter.
+- A comment says why, not what. Plain wording, no dashes between words in prose.
+- A change to a safeguard comes with a mutant in `scripts/mutation_check.py`.

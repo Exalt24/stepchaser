@@ -54,6 +54,10 @@ For each branch pushed, the range is the remote tip to the local tip, or the mer
 
 `tests/test_cursor_review_gate.py` puts a stand-in `agent` on PATH (a `.cmd` file on Windows, a shell script on Linux) that runs `tests/fixtures/standin_agent.py`. The stand-in has one mode for each way an answer can be wrong, so every exit 2 branch is run for real through a subprocess, including a process that never answers and one that prints 300,000 bytes. The stand-in is written from the JSON the real CLI printed, and it checks nothing about the real service. `scripts/mutation_check.py --group=cursor` breaks one guard at a time in `cursor/review_gate.py` and `cursor/pre_push_check.py` and requires the suite to fail.
 
+## The run against the real CLI
+
+On 2026-12-01 the gate ran twice with the Cursor agent CLI 2026.11.22 signed in on the free plan, in a scratch clone of this repository ([record](test-runs/2026-12-01-cursor-review-gate-live.txt)). A one-line addition to the team guide passed (exit 0, 12,312 tokens, 12 seconds). A change that appends the unmasked visitor message to the handoff transcript failed (exit 1, 12,299 tokens, 11 seconds), and the agent named `stepchaser/router.py` and said raw text reaches the handoff before masking. Both runs are in the ledger format above, with the token usage the CLI reported.
+
 ## Limits
 
 - The gate is a second reader, not a proof. The model can pass a diff a person would fail. What it cannot do is turn its own refusal, timeout or malformed answer into an approval.

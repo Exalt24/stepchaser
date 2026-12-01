@@ -6,7 +6,7 @@ Onboarding that chases what is missing, appointment reminders, a lead router wit
 
 *A recording of the running stack: n8n, a local mail catcher and the desk page, with made-up partners, clients and leads. The full walkthrough with captions is [docs/recording/walkthrough.mp4](docs/recording/walkthrough.mp4).*
 
-[![CI](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml/badge.svg)](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml) **Proof:** 516 tests, 29 safeguards each broken on purpose and caught, 29 end-to-end checks against a real n8n 2.49.8 and a mail catcher ([run record](docs/proof/onboarding_run.txt)), and a lead router that handed off 34 of the 34 messages that needed a person ([results](docs/proof/router_test_real_openai-gpt-oss-120b.txt)).
+[![CI](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml/badge.svg)](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml) **Proof:** 602 tests, 29 safeguards and 46 review gate guards each broken on purpose and caught, 29 end-to-end checks against a real n8n 2.49.8 and a mail catcher ([run record](docs/proof/onboarding_run.txt)), and a lead router that handed off 34 of the 34 messages that needed a person ([results](docs/proof/router_test_real_openai-gpt-oss-120b.txt)).
 
 ## What it is and why
 
@@ -18,6 +18,7 @@ A small business repeats the same jobs by hand: welcome a new partner, chase the
 - **Appointment reminders.** A booking is stored in UTC with the client's own time zone. A confirmation with a calendar invite goes out, then reminders 1 day and 2 hours before. A move sends a new invite and re-arms the reminders. A cancel sends one notice and no reminder. A local time that does not exist or happens twice when the clocks change is refused. Everything is tested on a clock the tests move by hand.
 - **Lead router with handoff.** A chat answers common questions from a small knowledge base and says which of six services fits. A request for a person, a question about the visitor's own file, a complaint or sensitive numbers go to a person with a short summary and the transcript. Identity and account numbers are masked in code before the model, the logs and the handoff see them.
 - **Custom GPT package.** Instructions, four conversation starters and six knowledge files in the shape ChatGPT's GPT builder takes, checked against the builder's limits and scored on 40 cases. [gpt/README.md](gpt/README.md) says how to load it. The same package was also loaded into a private ChatGPT Project on a free account and answered two of the four starters from the uploaded files, with screenshots in [docs/test-runs](docs/test-runs).
+- **Cursor review gate.** [`cursor/review_gate.py`](docs/cursor-review-gate.md) runs the Cursor agent CLI headless and read-only on a git diff, with project rules in `.cursor/rules/`, a timeout, an output cap, a daily token cap and a ledger line per run. It exits nonzero on a finding and on any missing, malformed, refused or timed out answer, and `cursor/pre_push_check.py` runs it as a pre-push hook.
 - **Team guide.** [docs/SOP.md](docs/SOP.md) is written for a team member who does not code: what runs by itself, the two-minute daily check, what to do when something looks wrong, and how to change an email's wording.
 
 ## Measured results
@@ -40,7 +41,7 @@ Records: [gpt-oss-120b](docs/proof/router_test_real_openai-gpt-oss-120b.txt), [q
 
 **Onboarding workflow**, run through n8n's real webhooks and the real mail catcher inbox with a made-up partner list: signup, welcome and summary email, 6 parallel first deliveries creating exactly one partner, retries, a mail server stopped during a reminder and started again, completion, a partner who never answers and is flagged once. Time moves with the desk clock, and the 15 second n8n schedule sends what is due. The full transcript is [docs/proof/onboarding_run.txt](docs/proof/onboarding_run.txt).
 
-**Mutation check.** `scripts/mutation_check.py` breaks one safeguard at a time in the real source (the dedupe, the reminder cap, the cancelled-booking filter, the masking, the handoff floor, the grounding guard and others) and requires the tests to fail. All 29 were caught ([run record](docs/proof/mutation_check_last_run.txt)). Two things came out of earlier runs. One mutant was missed, which showed a guard that was redundant, so I removed the guard and replaced the mutant. Three mutants did not apply at all on Windows line endings and the harness listed them as errors, so it now handles both line endings and fails when any mutant cannot be applied.
+**Mutation check.** `scripts/mutation_check.py` breaks one safeguard at a time in the real source (the dedupe, the reminder cap, the cancelled-booking filter, the masking, the handoff floor, the grounding guard and others) and requires the tests to fail. All 29 were caught ([run record](docs/proof/mutation_check_last_run.txt)), and so were the 46 guards of the review gate ([record](docs/proof/cursor_mutation_check_last_run.txt)). Two things came out of earlier runs. One mutant was missed, which showed a guard that was redundant, so I removed the guard and replaced the mutant. Three mutants did not apply at all on Windows line endings and the harness listed them as errors, so it now handles both line endings and fails when any mutant cannot be applied.
 
 ## How it fits together
 
@@ -73,8 +74,8 @@ Open http://localhost:8080 for the desk, http://localhost:8025 for the mail catc
 
 ```
 pip install -r requirements.txt
-python -m pytest -q                                    # 516 tests: examples, 400 seeded random worlds, the desk service, the package checks
-python scripts/mutation_check.py                       # 29 mutants, about two minutes
+python -m pytest -q                                    # 602 tests: examples, 400 seeded random worlds, the desk service, the package checks, the review gate
+python scripts/mutation_check.py                       # 29 core mutants and 46 review gate mutants; --group=core or --group=cursor runs one set
 python scripts/run_onboarding_proof.py                 # needs the stack running; about six minutes; --quick is the first four sections
 python scripts/run_router_eval.py --set test --llm real    # needs a key; --llm standin needs none
 python scripts/run_gpt_eval.py                         # needs a key; --validate-only needs none
@@ -88,7 +89,7 @@ CI runs the tests, the mutation check, the package check and the stand-in router
 - The test sets are mine: 80 router messages and 40 package cases, labelled by me from the knowledge base. They show behaviour on this knowledge base, not on a real business's traffic, and the intervals are wide.
 - Model answers can differ between runs even at temperature 0. Each score is one run, through one provider's free tier. The router was run on two models and the package on one, because the provider's daily token allowance ran out part way through.
 - The `gpt-oss-120b` router run was made before two small edits: the reply cap went from 1500 to 600 tokens, and the handoff summary stopped doubling a final full stop. Neither changes a decision. The `qwen3.8-27b` run and the recording used the final code.
-- The Cursor agent CLI (`agent -p --trust`) was run on this repository on 2026-11-28 with a read-only question about the lead router; it named `stepchaser/router.py`, which is the file that holds it, and left the working tree unchanged.
+- The review gate was run twice against the real Cursor agent CLI on its free plan, in a scratch clone ([record](docs/test-runs/2026-12-01-cursor-review-gate-live.txt)): it passed a one-line change to the team guide and failed a change I wrote that puts an unmasked message into a handoff. Every refusal branch is tested against a stand-in agent, not the real service.
 - The package was scored through an OpenAI-compatible API with the knowledge files placed in the prompt. ChatGPT retrieves from uploaded files, so its scores will differ. No custom GPT was published from this repository.
 - The emails go to a local mail catcher. Pointing the n8n credential at a real SMTP account is a one-node change that was not run here.
 - The reminders are sent by a loop inside the desk process and the ledger is one SQLite file, so this is one instance, not a cluster. A reminder is claimed before it is sent, so a crash between the claim and the send loses that one reminder.
@@ -98,7 +99,7 @@ CI runs the tests, the mutation check, the package check and the stand-in router
 
 ## Layout
 
-`stepchaser/` the ledger, reminders, router, mask, handoff, package loader and desk service. `n8n/` the generator and the imported workflow. `kb/` the knowledge base. `gpt/` the custom GPT package and its cases. `eval/` the router's labelled messages. `scripts/` the proof, evaluation, mutation and recording runs. `docs/` the team guide, proof records and recording. `tests/` the suite.
+`stepchaser/` the ledger, reminders, router, mask, handoff, package loader and desk service. `n8n/` the generator and the imported workflow. `kb/` the knowledge base. `gpt/` the custom GPT package and its cases. `eval/` the router's labelled messages. `cursor/` and `.cursor/rules/` the Cursor review gate and its project rules. `scripts/` the proof, evaluation, mutation and recording runs. `docs/` the team guide, proof records and recording. `tests/` the suite.
 
 Stack: Python 3.13 (standard library only at run time), n8n 2.49.8, Mailpit, SQLite, Docker Compose.
 

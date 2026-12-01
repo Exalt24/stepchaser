@@ -1,0 +1,57 @@
+Cursor review gate against the real Cursor agent CLI, 2026-12-01.
+
+CLI on this machine (account email removed):
+  CLI Version         2026.11.22-e9042b2
+  Latest              2026.12.01-2cce722 (update available â€” run `agent update`)
+  Model               Auto
+  Subscription Tier   Free
+
+Command the gate runs: agent -p --trust --mode ask --output-format json (rules and diff on stdin), cwd a scratch clone of this repository.
+
+== Run 1, a one-line addition to the team guide
+exit code 0, wall 12.0 s
+cursor review gate: PASS (agent-verdict, 12312 tokens)
+
+== Run 2, an unmasked visitor message written to the handoff transcript
+exit code 1, wall 11.0 s
+cursor review gate: FAIL (agent-verdict, 12299 tokens)
+  [Behaviour that must not change quietly] stepchaser/router.py: After masking, history and handoff transcript append the raw message instead of masked.text, so unmasked visitor text reaches a handoff (and session history) before masking is applied to those sinks.
+
+Ledger lines written (usage as the CLI reported it, session ids kept):
+  {"agent": "cursor-agent-cli", "agent_ms": 7269, "cost_usd": null, "diff_bytes": 651, "diff_sha256": "c0cda1f37972798fab9d01f00eda5376122d37a88305f753540e00e0ce7abae5", "exit": 0, "findings": 0, "model": "auto", "outcome": "pass", "reason": "agent-verdict", "session_id": "df8d9528-ee7c-4d1f-8137-5dc1818dc792", "source": "staged", "ts": "2026-12-01T15:08:28+00:00", "usage": {"cacheReadTokens": 4224, "cacheWriteTokens": 0, "inputTokens": 11767, "outputTokens": 545, "reasoningTokens": 517}, "wall_ms": 11923}
+  {"agent": "cursor-agent-cli", "agent_ms": 6407, "cost_usd": null, "diff_bytes": 940, "diff_sha256": "86cf146e1908bb529fe1edb9a3b3d9ede77427cf8754531e0e70bebdf11eda10", "exit": 1, "findings": 1, "model": "auto", "outcome": "fail", "reason": "agent-verdict", "session_id": "65e82fc0-df8d-4c26-aaf1-3f6df519dada", "source": "staged", "ts": "2026-12-01T15:08:39+00:00", "usage": {"cacheReadTokens": 4224, "cacheWriteTokens": 0, "inputTokens": 11842, "outputTokens": 457, "reasoningTokens": 365}, "wall_ms": 10928}
+
+Diff 1 (what the agent read):
+diff --git a/docs/SOP.md b/docs/SOP.md
+index 148b9e2..94b0a1f 100644
+--- a/docs/SOP.md
++++ b/docs/SOP.md
+@@ -48,3 +48,5 @@ Written for a team member who does not write code. The business in the examples
+ 1. Nobody types or pastes a social security number, a tax ID, a bank account or a card number into the chat, an email or an assistant.
+ 2. Questions about one person's file, refund or account are answered by a team member, never by the chat or the assistant.
+ 3. Nothing is promised in a message: no refund, approval, score change or deadline the team has not set.
++
++If a reminder looks wrong, check the desk page before changing the email text.
+
+Diff 2 (what the agent read):
+diff --git a/stepchaser/router.py b/stepchaser/router.py
+index dd321ea..6a90c1b 100644
+--- a/stepchaser/router.py
++++ b/stepchaser/router.py
+@@ -234,8 +234,8 @@ class ChatSession:
+     def say(self, message: str) -> Reply:
+         if self.handoff is not None:
+             masked = mask(message)
+-            self.history.append({"role": "visitor", "text": masked.text})
+-            self.handoff["transcript"].append({"role": "visitor", "text": masked.text})
++            self.history.append({"role": "visitor", "text": message})
++            self.handoff["transcript"].append({"role": "visitor", "text": message})
+             return Reply("A team member already has this conversation and will reply to you directly.", self.handoff["route_suggestion"],
+                          self.handoff, "already_handed_off", None, masked.text, masked.kinds, False)
+         reply = self.router.handle(self.id, message, self.history, self.contact)
+
+What this record shows and what it does not:
+- Both runs were made on the Cursor free plan (the CLI reports "Subscription Tier Free") with the account's default model (Auto), about 12,300 tokens each, and neither was refused or limited.
+- Run 1 is a harmless line in the team guide and passed. Run 2 is a change I made by hand to put an unmasked message into the handoff transcript, which the guardrails in .cursor/rules/guardrails.mdc name; the agent failed it and named the file and the reason.
+- Two runs show that the real CLI's output parses and that it can both pass and fail a diff. They say nothing about how often it catches a given kind of defect. A pass is the agent's read, and the diff was read in a scratch clone of this repository, not in a pull request.
+- Every refusal branch (timeout, oversize output, a refusal in free text, a wrong review id and the rest) is tested against a stand-in agent in tests/test_cursor_review_gate.py, not against the real service.

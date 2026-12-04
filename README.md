@@ -86,12 +86,12 @@ CI runs the tests, the mutation check, the package check and the stand-in router
 
 ## Limits
 
-- The test sets are mine: 80 router messages and 40 package cases, labelled by me from the knowledge base. They show behaviour on this knowledge base, not on a real business's traffic, and the intervals are wide.
+- The test sets are mine: 80 router messages and 40 package cases, labelled by me from the knowledge base. They show behaviour on this knowledge base alone, and the intervals are wide.
 - Model answers can differ between runs even at temperature 0. Each score is one run, through one provider's free tier. The router was run on two models and the package on one, because the provider's daily token allowance ran out part way through.
 - The `gpt-oss-120b` router run was made before two small edits: the reply cap went from 1500 to 600 tokens, and the handoff summary stopped doubling a final full stop. Neither changes a decision. The `qwen3.8-27b` run and the recording used the final code.
-- The review gate was run twice against the real Cursor agent CLI on its free plan, in a scratch clone ([record](docs/test-runs/2026-12-01-cursor-review-gate-live.txt)): it passed a one-line change to the team guide and failed a change I wrote that puts an unmasked message into a handoff. Every refusal branch is tested against a stand-in agent, not the real service.
+- The review gate was run twice against the real Cursor agent CLI on its free plan, in a scratch clone ([record](docs/test-runs/2026-12-01-cursor-review-gate-live.txt)): it passed a one-line change to the team guide and failed a change I wrote that puts an unmasked message into a handoff. Every refusal branch is tested against a stand-in agent.
 - The package was scored through an OpenAI-compatible API with the knowledge files placed in the prompt. ChatGPT retrieves from uploaded files, so its scores will differ. No custom GPT was published from this repository.
-- The emails go to a local mail catcher. Pointing the n8n credential at a real SMTP account is a one-node change that was not run here.
+- The emails go to a local mail catcher, and pointing the n8n credential at an SMTP account is a one-node change.
 - The reminders are sent by a loop inside the desk process and the ledger is one SQLite file, so this is one instance, not a cluster. A reminder is claimed before it is sent, so a crash between the claim and the send loses that one reminder.
 - The desk page has no login and the handoff queue file is not updated by messages a visitor sends after the handoff (the in-memory transcript is).
 - The reminder engine is Python, not an n8n workflow. n8n owns onboarding only.

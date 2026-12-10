@@ -52,6 +52,7 @@
   <span class="meta">Sample business: Cedar Lane Services, with made-up partners, bookings and leads.</span>
   <span class="spacer"></span>
   <span class="meta" id="clock">clock</span>
+  <button class="skip" id="skip1d" type="button">Skip ahead 1 day</button>
   <button class="skip" id="skip2d" type="button">Skip ahead 2 days</button>
   <a class="meta" id="mailLink" href="http://localhost:8025" target="_blank" rel="noopener">Mail catcher</a>
 </header>
@@ -167,6 +168,7 @@ $("signupForm").addEventListener("submit", async (e) => {
   else setStatus($("signupStatus"), b.error || ("Could not sign up (" + res.status + ")"), "bad");
   refresh();
 });
+$("skip1d").addEventListener("click", async () => { await api("/api/clock", { advance_minutes: 24 * 60 }); refresh(); });
 $("skip2d").addEventListener("click", async () => { await api("/api/clock", { advance_minutes: 2 * 24 * 60 }); refresh(); });
 
 $("chatForm").addEventListener("submit", async (e) => {

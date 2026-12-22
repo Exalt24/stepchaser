@@ -26,6 +26,7 @@ from .llm import LLMError, OpenAICompatLLM
 from .mail import SmtpMailer
 from .reminders import BookingError, Reminders
 from .router import AuditLog, ChatSession, KeywordStandIn, LeadRouter
+from .trello import StalledCards
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "desk" / "web"
@@ -44,6 +45,7 @@ class Desk:
                              remind_every=timedelta(seconds=int(env.get("REMIND_EVERY_SECONDS", str(2 * 86400)))),
                              max_reminders=int(env.get("MAX_REMINDERS", "3")), log_path=data / "ledger.log.jsonl",
                              calendar_dir=data / "calendar")
+        self.cards = StalledCards.from_env(env)  # None unless the three TRELLO_ settings are all set
         self.reminders = Reminders(self.mailer, self.clock, str(data / "bookings.sqlite"))
         self.queue = QueueHandoffSink(data / "handoffs.jsonl")
         try:
@@ -154,7 +156,10 @@ def make_handler(desk: Desk):
                 p, just = desk.ledger.mark_item(b.get("email") or b.get("partner_id"), b.get("item", ""))
                 return self._send(200, {"ok": True, "just_completed": just, "partner": p})
             if path == "/ledger/chase":
-                return self._send(200, {"ok": True, "chases": desk.ledger.due_chases()})
+                chases = desk.ledger.due_chases()
+                if desk.cards and chases:   # off the request, so a slow Trello never delays the reminder emails
+                    threading.Thread(target=desk.cards.add, args=(chases,), daemon=True).start()
+                return self._send(200, {"ok": True, "chases": chases})
             if path == "/ledger/release":
                 desk.ledger.release(int(b["partner_id"]), b.get("kind", "reminder"))
                 return self._send(200, {"ok": True})

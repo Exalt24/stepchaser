@@ -98,3 +98,20 @@ def test_state_page_and_unknown_routes(desk):
 def test_signup_forward_reports_a_down_workflow_engine(desk):
     c, out = call(desk, "POST", "/api/signup", {"name": "A", "email": "a@example.test"})
     assert c == 502 and "n8n" in out["error"]
+
+
+def test_a_stalled_chase_is_handed_to_the_card_writer(desk):
+    got = threading.Event()
+
+    class Cards:
+        def add(self, chases):
+            if any(c["kind"] == "stalled" for c in chases):
+                got.set()
+
+    desk.cards = Cards()
+    desk.ledger.max_reminders = 1
+    call(desk, "POST", "/ledger/register", {"idempotency_key": "s", "name": "Sam", "email": "sam@example.test"}, KEY)
+    for _ in range(2):
+        desk.clock.offset += desk.ledger.remind_every
+        call(desk, "POST", "/ledger/chase", {}, KEY)
+    assert got.wait(5)

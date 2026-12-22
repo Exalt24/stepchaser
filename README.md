@@ -6,7 +6,7 @@ Onboarding that chases what is missing, appointment reminders, a lead router wit
 
 *A recording of the running stack: n8n, a local mail catcher and the desk page, with made-up partners, clients and leads. The full walkthrough with captions is [docs/recording/walkthrough.mp4](docs/recording/walkthrough.mp4).*
 
-[![CI](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml/badge.svg)](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml) **Proof:** 602 tests, 29 safeguards and 46 review gate guards each broken on purpose and caught, 29 end-to-end checks against a real n8n 2.49.8 and a mail catcher ([run record](docs/proof/onboarding_run.txt)), and a lead router that handed off 34 of the 34 messages that needed a person ([results](docs/proof/router_test_real_openai-gpt-oss-120b.txt)).
+[![CI](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml/badge.svg)](https://github.com/Exalt24/stepchaser/actions/workflows/ci.yml) **Proof:** 651 tests, 29 safeguards and 46 review gate guards each broken on purpose and caught, 29 end-to-end checks against a real n8n 2.49.8 and a mail catcher ([run record](docs/proof/onboarding_run.txt)), and a lead router that handed off 34 of the 34 messages that needed a person ([results](docs/proof/router_test_real_openai-gpt-oss-120b.txt)).
 
 ## What it is and why
 
@@ -14,7 +14,7 @@ A small business repeats the same jobs by hand: welcome a new partner, chase the
 
 ## What it does
 
-- **Partner onboarding.** A signup form starts an n8n workflow. The partner gets a welcome email with five checklist items, and the team gets a summary. A reminder goes out after 2 days listing only what is still missing, up to 3 times. After the last one the team gets one "stalled" alert and the reminders stop. A retried webhook, a parallel burst or the same email typed in capitals sends nothing twice. If the mail server is down when a reminder is due, the reminder is put back and sent when it returns.
+- **Partner onboarding.** A signup form starts an n8n workflow. The partner gets a welcome email with five checklist items, and the team gets a summary. A reminder goes out after 2 days listing only what is still missing, up to 3 times. After the last one the team gets one "stalled" alert and the reminders stop. A retried webhook, a parallel burst or the same email typed in capitals sends nothing twice. If the mail server is down when a reminder is due, the reminder is put back and sent when it returns. With `TRELLO_API_KEY`, `TRELLO_TOKEN` and `TRELLO_LIST_ID` set, a stalled partner also becomes one card on a Trello list, listing what is missing.
 - **Appointment reminders.** A booking is stored in UTC with the client's own time zone. A confirmation with a calendar invite goes out, then reminders 1 day and 2 hours before. A move sends a new invite and re-arms the reminders. A cancel sends one notice and no reminder. A local time that does not exist or happens twice when the clocks change is refused. Everything is tested on a clock the tests move by hand.
 - **Lead router with handoff.** A chat answers common questions from a small knowledge base and says which of six services fits. A request for a person, a question about the visitor's own file, a complaint or sensitive numbers go to a person with a short summary and the transcript. Identity and account numbers are masked in code before the model, the logs and the handoff see them.
 - **Custom GPT package.** Instructions, four conversation starters and six knowledge files in the shape ChatGPT's GPT builder takes, checked against the builder's limits and scored on 40 cases. [gpt/README.md](gpt/README.md) says how to load it. The same package was also loaded into a private ChatGPT Project on a free account and answered two of the four starters from the uploaded files, with screenshots in [docs/test-runs](docs/test-runs).
@@ -74,7 +74,7 @@ Open http://localhost:8080 for the desk, http://localhost:8025 for the mail catc
 
 ```
 pip install -r requirements.txt
-python -m pytest -q                                    # 602 tests: examples, 400 seeded random worlds, the desk service, the package checks, the review gate
+python -m pytest -q                                    # 651 tests: examples, 400 seeded random worlds, the desk service, the package checks, the review gate
 python scripts/mutation_check.py                       # 29 core mutants and 46 review gate mutants; --group=core or --group=cursor runs one set
 python scripts/run_onboarding_proof.py                 # needs the stack running; about six minutes; --quick is the first four sections
 python scripts/run_router_eval.py --set test --llm real    # needs a key; --llm standin needs none
@@ -100,13 +100,14 @@ Both were run on free plans in December 2026, with screenshots saved in [docs/sc
 - The package was scored through an OpenAI-compatible API with the knowledge files placed in the prompt. ChatGPT retrieves from uploaded files, so its scores will differ. No custom GPT was published from this repository.
 - The emails go to a local mail catcher, and pointing the n8n credential at an SMTP account is a one-node change.
 - The reminders are sent by a loop inside the desk process and the ledger is one SQLite file, so this is one instance, not a cluster. A reminder is claimed before it is sent, so a crash between the claim and the send loses that one reminder.
+- The Trello client is written from Atlassian's documentation and tested against a local stand-in server.
 - The desk page has no login and the handoff queue file is not updated by messages a visitor sends after the handoff (the in-memory transcript is).
 - The reminder engine is Python, not an n8n workflow. n8n owns onboarding only.
 - The recording has captions and no voice.
 
 ## Layout
 
-`stepchaser/` the ledger, reminders, router, mask, handoff, package loader and desk service. `n8n/` the generator and the imported workflow. `kb/` the knowledge base. `gpt/` the custom GPT package and its cases. `eval/` the router's labelled messages. `cursor/` and `.cursor/rules/` the Cursor review gate and its project rules. `scripts/` the proof, evaluation, mutation and recording runs. `docs/` the team guide, proof records and recording. `tests/` the suite.
+`stepchaser/` the ledger, reminders, router, mask, handoff, Trello client, package loader and desk service. `n8n/` the generator and the imported workflow. `kb/` the knowledge base. `gpt/` the custom GPT package and its cases. `eval/` the router's labelled messages. `cursor/` and `.cursor/rules/` the Cursor review gate and its project rules. `scripts/` the proof, evaluation, mutation and recording runs. `docs/` the team guide, proof records and recording. `tests/` the suite.
 
 Stack: Python 3.13 (standard library only at run time), n8n 2.49.8, Mailpit, SQLite, Docker Compose.
 

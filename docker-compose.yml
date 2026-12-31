@@ -28,6 +28,12 @@ services:
       TRELLO_API_KEY: ${TRELLO_API_KEY:-}
       TRELLO_TOKEN: ${TRELLO_TOKEN:-}
       TRELLO_LIST_ID: ${TRELLO_LIST_ID:-}
+      M365_TENANT_ID: ${M365_TENANT_ID:-}
+      M365_CLIENT_ID: ${M365_CLIENT_ID:-}
+      M365_CLIENT_SECRET: ${M365_CLIENT_SECRET:-}
+      M365_SITE_ID: ${M365_SITE_ID:-}
+      M365_LIST_ID: ${M365_LIST_ID:-}
+      M365_SENDER: ${M365_SENDER:-}
     volumes:
       - ./runtime:/data
     depends_on: [mailpit]

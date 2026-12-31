@@ -16,6 +16,7 @@ LEDGER = ["tests/test_ledger.py", "tests/test_properties.py"]
 REM = ["tests/test_reminders.py", "tests/test_properties.py"]
 ROUTER = ["tests/test_router.py", "tests/test_mask.py"]
 DESK = ["tests/test_desk.py"]
+M365 = ["tests/test_m365.py"]
 
 # (name, file, old text, new text, tests that must fail)
 MUTANTS = [
@@ -48,6 +49,13 @@ MUTANTS = [
     ("mask: social security pattern removed", "stepchaser/mask.py", "    out = SSN.sub(lambda m: bump(\"SSN\"), out)\n", "", ROUTER),
     ("mask: card check ignores Luhn", "stepchaser/mask.py", "if _luhn(re.sub(r\"\\D\", \"\", m.group(0))) and len", "if True and len", ROUTER),
     ("desk: ledger key check removed", "stepchaser/desk.py", "if self.headers.get(\"X-Desk-Key\") != desk.key:", "if False:", DESK),
+    ("m365: an existing row is written again", "stepchaser/m365.py", "if any((r.get(\"fields\") or {}).get(\"Title\") == title for r in rows):", "if False:", M365),
+    ("m365: only the first page of the list is read", "stepchaser/m365.py", "url = page.get(\"@odata.nextLink\")", "url = None", M365),
+    ("m365: the token follows a link to any address", "stepchaser/m365.py", "elif not url.startswith(self.base + \"/\"):", "elif False:", M365),
+    ("m365: a 401 is not retried with a new token", "stepchaser/m365.py", "if exc.code == 401 and not renewed:", "if False:", M365),
+    ("m365: the 429 wait has no upper bound", "stepchaser/m365.py", "self.sleep(min(max(seconds, 0.0), MAX_WAIT_SECONDS))", "self.sleep(seconds)", M365),
+    ("m365: 429 retries have no limit", "stepchaser/m365.py", "if exc.code == 429 and waits < MAX_WAITS:", "if exc.code == 429 and waits < 100:", M365),
+    ("m365: a failed row still mails the team", "stepchaser/m365.py", "                out.append(\"failed\")\n                continue\n", "                out.append(\"failed\")\n", M365),
 ]
 
 G = "cursor/review_gate.py"

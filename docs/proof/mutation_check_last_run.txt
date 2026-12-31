@@ -27,4 +27,11 @@ caught  router: unmasked text joins a handoff after it
 caught  mask: social security pattern removed
 caught  mask: card check ignores Luhn
 caught  desk: ledger key check removed
-29 of 29 mutants caught
+caught  m365: an existing row is written again
+caught  m365: only the first page of the list is read
+caught  m365: the token follows a link to any address
+caught  m365: a 401 is not retried with a new token
+caught  m365: the 429 wait has no upper bound
+caught  m365: 429 retries have no limit
+caught  m365: a failed row still mails the team
+36 of 36 mutants caught

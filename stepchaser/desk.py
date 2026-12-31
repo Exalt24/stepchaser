@@ -23,6 +23,7 @@ from .clock import OffsetClock
 from .handoff import MailHandoffSink, QueueHandoffSink
 from .ledger import REQUIRED_ITEMS, Ledger, LedgerError
 from .llm import LLMError, OpenAICompatLLM
+from .m365 import StalledToMicrosoft365
 from .mail import SmtpMailer
 from .reminders import BookingError, Reminders
 from .router import AuditLog, ChatSession, KeywordStandIn, LeadRouter
@@ -46,6 +47,7 @@ class Desk:
                              max_reminders=int(env.get("MAX_REMINDERS", "3")), log_path=data / "ledger.log.jsonl",
                              calendar_dir=data / "calendar")
         self.cards = StalledCards.from_env(env)  # None unless the three TRELLO_ settings are all set
+        self.m365 = StalledToMicrosoft365.from_env(env)  # None unless the six M365_ settings are all set
         self.reminders = Reminders(self.mailer, self.clock, str(data / "bookings.sqlite"))
         self.queue = QueueHandoffSink(data / "handoffs.jsonl")
         try:
@@ -159,6 +161,8 @@ def make_handler(desk: Desk):
                 chases = desk.ledger.due_chases()
                 if desk.cards and chases:   # off the request, so a slow Trello never delays the reminder emails
                     threading.Thread(target=desk.cards.add, args=(chases,), daemon=True).start()
+                if desk.m365 and chases:    # the same, for the SharePoint row and the Outlook mail
+                    threading.Thread(target=desk.m365.add, args=(chases,), daemon=True).start()
                 return self._send(200, {"ok": True, "chases": chases})
             if path == "/ledger/release":
                 desk.ledger.release(int(b["partner_id"]), b.get("kind", "reminder"))
